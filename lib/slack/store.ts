@@ -1,7 +1,7 @@
 /**
  * Database + Slack lookups for the signature-verified webhook path. Runs as bureau_app without a
  * user session, so it only uses the narrow SECURITY DEFINER functions from
- * 20261127000000_slack_connect.sql. Tokens are decrypted here, in memory, and never returned to
+ * 20261127000000_slack_connect.sql and 20261129000000_question_slack_notify.sql. Tokens are decrypted here, in memory, and never returned to
  * a client or logged.
  */
 import { query } from '../db';
@@ -26,6 +26,25 @@ export async function getInstallation(teamId: string): Promise<Installation | nu
   const r = rows[0];
   if (!r) return null;
   return { teamId, workspaceId: r.workspace_id, status: r.status, botUserId: r.bot_user_id, teamName: r.team_name, encryptedToken: r.encrypted_bot_token };
+}
+
+/** Active Slack install for a Bureau workspace (ciphertext only; decrypt with botToken()). */
+export async function getInstallationForWorkspace(workspaceId: string): Promise<Installation | null> {
+  const rows = await query<{ team_id: string; workspace_id: string; status: Installation['status']; bot_user_id: string | null; team_name: string | null; encrypted_bot_token: string | null }>(
+    'SELECT * FROM bureau.slack_get_installation_for_workspace($1)', [workspaceId]
+  );
+  const r = rows[0];
+  if (!r) return null;
+  return { teamId: r.team_id, workspaceId: r.workspace_id, status: r.status, botUserId: r.bot_user_id, teamName: r.team_name, encryptedToken: r.encrypted_bot_token };
+}
+
+/** Linked Slack user for a Bureau member in this workspace's active Slack team, or null. */
+export async function slackUserForMember(workspaceId: string, userId: string): Promise<{ teamId: string; slackUserId: string } | null> {
+  const rows = await query<{ slack_team_id: string; slack_user_id: string }>(
+    'SELECT * FROM bureau.slack_user_id_for_member($1, $2)', [workspaceId, userId]
+  );
+  const r = rows[0];
+  return r ? { teamId: r.slack_team_id, slackUserId: r.slack_user_id } : null;
 }
 
 /** The decrypted bot token for an active installation, or null (inactive, missing or undecryptable). */

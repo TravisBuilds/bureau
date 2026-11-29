@@ -8,6 +8,8 @@ import { ActivityKeyError, activityKeyConfigured } from '@/lib/activity-crypto';
 import { AGENT_LOGGING_INSTRUCTIONS, ACTIVITY_RETENTION_DAYS } from '@/lib/activity-policy';
 import { recordSignal, teamBoard, listWorkUnits, buildDigest } from '@/lib/ground-truth/work-events';
 import { agentSignal, agentToolName } from '@/lib/ground-truth/agent';
+import { runInBackground } from '@/lib/slack/background';
+import { notifyQuestion } from '@/lib/slack/notify-question';
 
 /**
  * Bureau MCP Server (Streamable HTTP transport)
@@ -395,7 +397,7 @@ export async function POST(request: NextRequest) {
             {
               name: 'bureau_get_questions',
               annotations: { readOnlyHint: true },
-              description: 'Get questions asked of this clone (to answer them). Pass who to see the questions asked of a teammate, with their answers.',
+              description: 'Get questions asked of this clone (to answer them). Answer first from Bureau data you already have (check-ins and what you know). Pass who to see the questions asked of a teammate, with their answers.',
               inputSchema: {
                 type: 'object',
                 properties: {
@@ -420,7 +422,7 @@ export async function POST(request: NextRequest) {
             },
             {
               name: 'bureau_answer_question',
-              description: 'Answer a question',
+              description: 'Answer a question asked of this clone, using Bureau data (check-ins and what you know) first. If you cannot answer, or the question is a decision the person must make, call bureau_escalate_question instead of guessing.',
               inputSchema: {
                 type: 'object',
                 properties: {
@@ -432,7 +434,7 @@ export async function POST(request: NextRequest) {
             },
             {
               name: 'bureau_escalate_question',
-              description: 'Escalate a question to human owner',
+              description: 'Escalate a question to the human owner only when you cannot answer it from Bureau data, or when it is a decision they must make. Always provide a short reason.',
               inputSchema: {
                 type: 'object',
                 properties: {
@@ -1091,9 +1093,10 @@ export async function POST(request: NextRequest) {
               [cred.workspace_id, questionText, cred.user_id, match.clone.id]
             );
             const checkin = await latestCheckin(client, match.clone.id);
+            const question_id = askRows.rows[0].question_id;
             return {
               status: 'asked',
-              question_id: askRows.rows[0].question_id,
+              question_id,
               asked: { handle: match.clone.handle, display_name: match.clone.display_name, owner_email: match.clone.owner_email },
               from_latest_checkin: checkin,
               note: checkin
@@ -1101,6 +1104,9 @@ export async function POST(request: NextRequest) {
                 : `They have not posted a check-in yet. The question stays open until their AI answers it; check with bureau_get_questions who="${match.clone.handle}".`,
             };
           });
+          if (out && typeof out === 'object' && (out as { status?: string }).status === 'asked' && (out as { question_id?: string }).question_id) {
+            runInBackground(() => notifyQuestion((out as { question_id: string }).question_id, 'asked'));
+          }
           return toolText(id, out);
         } catch (error: any) {
           return toolError(id, -32603, error.message || 'Failed to ask question');
@@ -1295,7 +1301,8 @@ export async function POST(request: NextRequest) {
             `SELECT bureau.escalate_question($1, $2, $3, $4)`,
             [cred.workspace_id, cred.user_id, question_id, escalation_reason]
           );
-          
+          runInBackground(() => notifyQuestion(question_id, 'escalated'));
+
           return NextResponse.json({
             jsonrpc: '2.0',
             id,

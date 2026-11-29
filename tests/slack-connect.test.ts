@@ -203,6 +203,7 @@ beforeAll(async () => {
   slackHandlers = {
     'users.list': () => ({ ok: true, members: [slackUsers[SL.ada], slackUsers[SL.jack], slackUsers[SL.stranger], slackUsers[SL.ext], { id: 'UBOTX', is_bot: true, team_id: team, profile: {} }], response_metadata: { next_cursor: '' } }),
     'users.info': (b) => (slackUsers[b.user] ? { ok: true, user: slackUsers[b.user] } : { ok: false, error: 'user_not_found' }),
+    'conversations.open': (b) => ({ ok: true, channel: { id: 'DNOTIFY1' } }),
   };
 });
 
@@ -495,12 +496,17 @@ describe('Events API: reactive @Bureau and DMs', () => {
     expect(qs.length).toBe(1);
     expect(qs[0]).toMatchObject({ question_text: 'is the onboarding release on track?', asker_user_id: ada.userId, asker_slack_user_id: SL.ada, status: 'open' });
     const posts = callsOf('chat.postMessage');
-    expect(posts.length).toBe(1);
-    expect(posts[0].auth).toBe(`Bearer ${BOT_TOKEN}`);
-    expect(posts[0].body).toMatchObject({ channel: 'CSAMPLE1', thread_ts: p.event.ts });
-    expect(posts[0].body.text).toContain('SAMPLE: ship the onboarding flow');
-    expect(JSON.stringify(posts[0].body.blocks)).toContain('SAMPLE waiting on legal');
-    expect(JSON.stringify(posts[0].body.blocks)).toContain('https://bureau.sample.invalid/questions');
+    expect(posts.length).toBe(2);
+    const thread = posts.find(c => c.body.channel === 'CSAMPLE1');
+    const dmJack = posts.find(c => c.body.channel === 'DNOTIFY1');
+    expect(thread?.auth).toBe(`Bearer ${BOT_TOKEN}`);
+    expect(thread?.body).toMatchObject({ channel: 'CSAMPLE1', thread_ts: p.event.ts });
+    expect(thread?.body.text).toContain('SAMPLE: ship the onboarding flow');
+    expect(JSON.stringify(thread?.body.blocks)).toContain('SAMPLE waiting on legal');
+    expect(JSON.stringify(thread?.body.blocks)).toContain('https://bureau.sample.invalid/questions');
+    expect(callsOf('conversations.open')[0].body).toEqual({ users: SL.jack });
+    expect(dmJack?.body.text).toMatch(/asked your AI/);
+    expect(JSON.stringify(dmJack?.body.blocks)).toMatch(/answer [0-9a-f]{8}/);
 
     const logs = await slackLogs(ada);
     expect(logs.length).toBe(1);

@@ -15,6 +15,7 @@ import { activityKeyConfigured } from '../activity-crypto';
 import { teamBoard, buildDigest, type WorkUnit } from '../ground-truth/work-events';
 import { HELP_LINES, mentionedUserId, type SlackCommand } from './commands';
 import { memberForSlackUser, type Requester } from './store';
+import { notifyQuestion } from './notify-question';
 import { appUrl } from './config';
 import { reply, section, context, openInBureau, esc, clip, type SlackReply } from './blocks';
 
@@ -104,7 +105,7 @@ function unitLine(u: WorkUnit): string {
   return `\u2022 ${esc(person)}: ${title} _(${esc(u.project)})_${link}${u.blocker ? ` \u2014 blocked: ${esc(clip(u.blocker, 100))}` : ''}`;
 }
 
-async function run(client: Client, req: Requester, ctx: CommandContext, cmd: SlackCommand): Promise<{ reply: SlackReply; detail: string | null }> {
+async function run(client: Client, req: Requester, ctx: CommandContext, cmd: SlackCommand): Promise<{ reply: SlackReply; detail: string | null; notifyAskedId?: string }> {
   switch (cmd.kind) {
     case 'help':
       return { reply: helpReply(ctx.surface !== 'dm'), detail: null };
@@ -171,6 +172,7 @@ async function run(client: Client, req: Requester, ctx: CommandContext, cmd: Sla
           openInBureau('/questions'),
         ]),
         detail: `Asked ${m.clone.handle} a question (${qid.slice(0, 8)})`,
+        notifyAskedId: qid,
       };
     }
 
@@ -200,7 +202,7 @@ async function run(client: Client, req: Requester, ctx: CommandContext, cmd: Sla
            FROM bureau.questions q
            JOIN bureau.digital_clones dc ON dc.id = q.target_clone_id
            LEFT JOIN bureau.workspace_members wm ON wm.workspace_id = q.workspace_id AND wm.user_id = q.asker_user_id
-          WHERE q.workspace_id = $1 AND dc.owner_user_id = $2 AND q.status = 'open'
+          WHERE q.workspace_id = $1 AND dc.owner_user_id = $2 AND q.status IN ('open', 'escalated')
           ORDER BY q.asked_at DESC LIMIT 10`,
         [req.workspaceId, req.userId]
       )).rows;
@@ -219,7 +221,7 @@ async function run(client: Client, req: Requester, ctx: CommandContext, cmd: Sla
       const rows = (await client.query(
         `SELECT q.id::text AS id FROM bureau.questions q
            JOIN bureau.digital_clones dc ON dc.id = q.target_clone_id
-          WHERE q.workspace_id = $1 AND dc.owner_user_id = $2 AND q.status = 'open' AND q.id::text LIKE $3
+          WHERE q.workspace_id = $1 AND dc.owner_user_id = $2 AND q.status IN ('open', 'escalated') AND q.id::text LIKE $3
           LIMIT 2`,
         [req.workspaceId, req.userId, `${cmd.ref}%`] // ref is validated hex, so no LIKE wildcards
       )).rows;
@@ -288,7 +290,14 @@ async function run(client: Client, req: Requester, ctx: CommandContext, cmd: Sla
  * DMs are private anyway; in channels anything personal or management-only is ephemeral.
  */
 export async function executeCommand(req: Requester, ctx: CommandContext, cmd: SlackCommand): Promise<CommandOutcome> {
-  const { reply: out, detail } = await withUser(req.userId, req.email, (client: Client) => run(client, req, ctx, cmd));
+  const { reply: out, detail, notifyAskedId } = await withUser(req.userId, req.email, (client: Client) => run(client, req, ctx, cmd));
+  if (notifyAskedId) {
+    try {
+      await notifyQuestion(notifyAskedId, 'asked');
+    } catch (err) {
+      console.error('[slack] question asked notify failed:', err instanceof Error ? err.message : 'error');
+    }
+  }
   if (ctx.surface === 'slash') out.ephemeral = true;
   else if (ctx.surface === 'dm') out.ephemeral = false;
   else if (PRIVATE_IN_CHANNEL.has(cmd.kind)) out.ephemeral = true;

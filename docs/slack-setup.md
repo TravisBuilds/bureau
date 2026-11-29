@@ -2,7 +2,8 @@
 
 Bureau's Slack app makes Bureau reactive: `@Bureau` in a channel, a DM to Bureau, or `/bureau`
 triggers Bureau right away and it answers from Bureau data (check-ins, questions, the Team Work
-Board and digests). No AI model is called. Every request is logged to the asker's activity
+Board and digests). When someone is asked a question (or their AI escalates one), Bureau DMs them.
+No AI model is called. Every request is logged to the asker's activity
 (source `slack`) only if they have accepted the activity notice.
 
 Production URLs (already in `slack-app-manifest.json`):
@@ -13,7 +14,7 @@ Production URLs (already in `slack-app-manifest.json`):
 | Slash command `/bureau` | `https://bureau-krustbuild.vercel.app/api/slack/commands` |
 | OAuth redirect URL | `https://bureau-krustbuild.vercel.app/api/slack/oauth/callback` |
 
-Bot scopes: `app_mentions:read`, `chat:write`, `commands`, `im:history`, `users:read`,
+Bot scopes: `app_mentions:read`, `chat:write`, `commands`, `im:write`, `im:history`, `users:read`,
 `users:read.email`. No channel-history scopes (Bureau does not read channels).
 Bot events: `app_mention`, `message.im`, `app_uninstalled`, `tokens_revoked`.
 
@@ -45,6 +46,8 @@ There is no `SLACK_BOT_TOKEN` variable: each install's bot token is stored encry
 6. Anyone not linked (different email): an owner or admin picks their Bureau member in the
    Slack card on Settings > Team (click **Refresh Slack members** first).
 7. Invite `@Bureau` to the channels where people will mention it (`/invite @Bureau`).
+8. After adding a new bot scope (for example `im:write`, so Bureau can open a DM to notify
+   someone of a question), an owner must open **Add to Slack** again to reinstall the app.
 
 ## Commands
 

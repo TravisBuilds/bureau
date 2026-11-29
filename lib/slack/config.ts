@@ -17,6 +17,7 @@ export const SLACK_BOT_SCOPES = [
   'app_mentions:read', // @Bureau in channels
   'chat:write',        // replies (threaded or ephemeral)
   'commands',          // /bureau
+  'im:write',          // open a DM to notify someone of a question
   'im:history',        // DMs to Bureau (message.im)
   'users:read',        // display names for the reply / link list
   'users:read.email',  // link Slack users to Bureau members by email

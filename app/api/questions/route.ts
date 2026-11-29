@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth-helpers';
 import { lookupClone } from '@/lib/clone-lookup';
 import { latestCheckin } from '@/lib/clone-status';
+import { runInBackground } from '@/lib/slack/background';
+import { notifyQuestion } from '@/lib/slack/notify-question';
 
 /**
  * GET /api/questions - List questions
@@ -136,6 +138,7 @@ export async function POST(request: NextRequest) {
         candidates: out.candidates.map(c => ({ id: c.id, display_name: c.display_name, handle: c.handle, owner_email: c.owner_email })),
       }, { status: 409 });
     }
+    runInBackground(() => notifyQuestion(out.questionId, 'asked'));
     return NextResponse.json({
       success: true,
       questionId: out.questionId,

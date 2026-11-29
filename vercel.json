@@ -1,6 +1,7 @@
 {
   "crons": [
     { "path": "/api/cron/activity-retention", "schedule": "0 11 * * *" },
-    { "path": "/api/cron/ground-truth-sync", "schedule": "0 12 * * *" }
+    { "path": "/api/cron/ground-truth-sync", "schedule": "0 12 * * *" },
+    { "path": "/api/cron/question-nudge", "schedule": "0 16 * * *" }
   ]
 }

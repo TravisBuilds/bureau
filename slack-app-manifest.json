@@ -38,6 +38,7 @@
         "app_mentions:read",
         "chat:write",
         "commands",
+        "im:write",
         "im:history",
         "users:read",
         "users:read.email"

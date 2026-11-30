@@ -85,8 +85,8 @@ export function questionNoticeReply(kind: NoticeKind, q: QuestionRow): SlackRepl
     ]);
   }
 
-  return reply(`${askerLabel(q)} asked your AI: “${clip(q.question_text, 200)}”. Your AI will answer at its next check-in.`, [
-    section(`*${who} asked your AI:* “${text}”\nYour AI will answer at its next check-in.`),
+  return reply(`${askerLabel(q)} asked your AI: “${clip(q.question_text, 200)}”. Your AI will answer when woken, or at its next check-in.`, [
+    section(`*${who} asked your AI:* “${text}”\nYour AI will answer when woken, or at its next check-in.`),
     how,
     link,
   ]);

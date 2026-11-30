@@ -16,6 +16,8 @@ import { teamBoard, buildDigest, type WorkUnit } from '../ground-truth/work-even
 import { HELP_LINES, mentionedUserId, type SlackCommand } from './commands';
 import { memberForSlackUser, type Requester } from './store';
 import { notifyQuestion } from './notify-question';
+import { runInBackground } from './background';
+import { wakeClone } from '../clone-wake/notify';
 import { appUrl } from './config';
 import { reply, section, context, openInBureau, esc, clip, type SlackReply } from './blocks';
 
@@ -167,8 +169,8 @@ async function run(client: Client, req: Requester, ctx: CommandContext, cmd: Sla
       return {
         reply: reply(`Asked ${m.clone.display_name}. ${c ? `Latest check-in: ${c.top_priority || 'n/a'}` : 'No check-in yet.'}`, [
           section(`:speech_balloon: Asked ${who(m.clone)}: \u201c${esc(clip(cmd.question, 500))}\u201d`),
-          section(c ? `*From their latest check-in*\n${checkinLines(c)}` : 'No check-in yet. Their AI will see the question the next time it checks in.'),
-          context(`Question \`${qid.slice(0, 8)}\`. Their AI answers at its next check-in; see answers with \`questions ${m.clone.handle}\`.`),
+          section(c ? `*From their latest check-in*\n${checkinLines(c)}` : 'No check-in yet. Their AI will see the question when woken, or at its next check-in.'),
+          context(`Question \`${qid.slice(0, 8)}\`. Their AI answers when woken, or at its next check-in; see answers with \`questions ${m.clone.handle}\`.`),
           openInBureau('/questions'),
         ]),
         detail: `Asked ${m.clone.handle} a question (${qid.slice(0, 8)})`,
@@ -297,6 +299,7 @@ export async function executeCommand(req: Requester, ctx: CommandContext, cmd: S
     } catch (err) {
       console.error('[slack] question asked notify failed:', err instanceof Error ? err.message : 'error');
     }
+    runInBackground(() => wakeClone(notifyAskedId, 'asked'));
   }
   if (ctx.surface === 'slash') out.ephemeral = true;
   else if (ctx.surface === 'dm') out.ephemeral = false;

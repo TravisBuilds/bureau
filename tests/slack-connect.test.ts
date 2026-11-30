@@ -706,7 +706,7 @@ describe('database guards (migration 20261127000000_slack_connect)', () => {
     const [g] = await q(`SELECT has_schema_privilege('bureau_app','auth','USAGE') AS auth_usage,
       (SELECT count(*)::int FROM pg_auth_members WHERE member = 'bureau_app'::regrole) AS memberships,
       (SELECT count(*)::int FROM information_schema.role_table_grants WHERE grantee='bureau_app'
-         AND table_schema='bureau' AND table_name IN ('oauth_tokens','oauth_codes','oauth_device_codes','slack_bot_tokens')) AS secret_grants`);
+         AND table_schema='bureau' AND table_name IN ('oauth_tokens','oauth_codes','oauth_device_codes','slack_bot_tokens','clone_wake_webhooks')) AS secret_grants`);
     expect(g).toEqual({ auth_usage: false, memberships: 0, secret_grants: 0 });
     const app = new Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
     try {

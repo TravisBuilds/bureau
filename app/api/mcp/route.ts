@@ -10,6 +10,7 @@ import { recordSignal, teamBoard, listWorkUnits, buildDigest } from '@/lib/groun
 import { agentSignal, agentToolName } from '@/lib/ground-truth/agent';
 import { runInBackground } from '@/lib/slack/background';
 import { notifyQuestion } from '@/lib/slack/notify-question';
+import { wakeClone } from '@/lib/clone-wake/notify';
 
 /**
  * Bureau MCP Server (Streamable HTTP transport)
@@ -410,7 +411,7 @@ export async function POST(request: NextRequest) {
             },
             {
               name: 'bureau_ask_question',
-              description: "Ask a teammate's AI a question (e.g. who=\"jack\", question_text=\"Is the release on track?\"). Returns their latest check-in right away as a preview; their AI answers the question the next time it checks in. Read the answer later with bureau_get_questions and the same who.",
+              description: "Ask a teammate's AI a question (e.g. who=\"jack\", question_text=\"Is the release on track?\"). Returns their latest check-in right away as a preview; their AI answers when woken if a webhook is registered, otherwise at its next check-in. Read the answer later with bureau_get_questions and the same who.",
               inputSchema: {
                 type: 'object',
                 properties: {
@@ -1106,6 +1107,7 @@ export async function POST(request: NextRequest) {
           });
           if (out && typeof out === 'object' && (out as { status?: string }).status === 'asked' && (out as { question_id?: string }).question_id) {
             runInBackground(() => notifyQuestion((out as { question_id: string }).question_id, 'asked'));
+            runInBackground(() => wakeClone((out as { question_id: string }).question_id, 'asked'));
           }
           return toolText(id, out);
         } catch (error: any) {

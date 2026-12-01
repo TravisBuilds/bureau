@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest';
 import { NextRequest } from 'next/server';
-import { normalizeOtp } from '@/lib/auth-otp';
+import { EMAIL_OTP_VERIFY_TYPES, normalizeOtp } from '@/lib/auth-otp';
 
 const jar = new Map<string, string>();
 vi.mock('next/headers', () => ({
@@ -54,10 +54,13 @@ afterAll(() => {
 });
 
 describe('normalizeOtp', () => {
-  it('accepts 6-digit codes and ignores spaces or dashes', () => {
+  it('accepts 6- to 8-digit codes and ignores spaces or dashes', () => {
     expect(normalizeOtp('123456')).toBe('123456');
     expect(normalizeOtp('123 456')).toBe('123456');
     expect(normalizeOtp('123-456')).toBe('123456');
+    expect(normalizeOtp('12345678')).toBe('12345678');
+    expect(normalizeOtp('1234 5678')).toBe('12345678');
+    expect(normalizeOtp('1234-5678')).toBe('12345678');
   });
 
   it('rejects missing or non-digit values', () => {
@@ -97,25 +100,53 @@ describe('POST /api/auth/verify-otp', () => {
     expect(verifyOtp).not.toHaveBeenCalled();
   });
 
-  it('returns 401 when the code is invalid and does not call post-login', async () => {
+  it('returns 401 when every type fails and does not call post-login', async () => {
     verifyOtp.mockResolvedValue({ data: { user: null, session: null }, error: { message: 'Token has expired or is invalid' } });
-    const res = await verifyOtpRoute(post({ email: 'a@example.com', token: '123456' }));
+    const res = await verifyOtpRoute(post({ email: 'a@example.com', token: '12345678' }));
     expect(res.status).toBe(401);
+    expect(verifyOtp).toHaveBeenCalledTimes(EMAIL_OTP_VERIFY_TYPES.length);
+    expect(verifyOtp.mock.calls.map((c: any) => c[0].type)).toEqual([...EMAIL_OTP_VERIFY_TYPES]);
     expect(handlePostLogin).not.toHaveBeenCalled();
   });
 
-  it('verifies type=email, then returns the post-login redirect', async () => {
-    verifyOtp.mockResolvedValue({
-      data: {
-        user: { id: '00000000-0000-0000-0000-000000000001', email: 'a@example.com' },
-        session: { access_token: 'atk' },
-      },
-      error: null,
+  it('verifies type=recovery first for an existing-user magic-link OTP, then returns the post-login redirect', async () => {
+    verifyOtp.mockImplementation(async ({ type }: { type: string }) => {
+      if (type === 'recovery') {
+        return {
+          data: {
+            user: { id: '00000000-0000-0000-0000-000000000001', email: 'a@example.com' },
+            session: { access_token: 'atk' },
+          },
+          error: null,
+        };
+      }
+      return { data: { user: null, session: null }, error: { message: 'Token has expired or is invalid' } };
     });
-    const res = await verifyOtpRoute(post({ email: 'a@example.com', token: '123 456' }));
+    const res = await verifyOtpRoute(post({ email: 'a@example.com', token: '1234 5678' }));
     expect(res.status).toBe(200);
-    expect(verifyOtp).toHaveBeenCalledWith({ email: 'a@example.com', token: '123456', type: 'email' });
+    expect(verifyOtp).toHaveBeenCalledTimes(1);
+    expect(verifyOtp).toHaveBeenCalledWith({ email: 'a@example.com', token: '12345678', type: 'recovery' });
     expect(handlePostLogin).toHaveBeenCalledWith('00000000-0000-0000-0000-000000000001', 'a@example.com', '/');
     expect(await res.json()).toEqual({ redirect: '/top-floor' });
+  });
+
+  it('falls back to type=email when recovery and magiclink miss (new-user confirmation)', async () => {
+    verifyOtp.mockImplementation(async ({ type }: { type: string }) => {
+      if (type === 'email') {
+        return {
+          data: {
+            user: { id: '00000000-0000-0000-0000-000000000002', email: 'new@example.com' },
+            session: { access_token: 'atk' },
+          },
+          error: null,
+        };
+      }
+      return { data: { user: null, session: null }, error: { message: 'Token has expired or is invalid' } };
+    });
+    const res = await verifyOtpRoute(post({ email: 'new@example.com', token: '12345678' }));
+    expect(res.status).toBe(200);
+    expect(verifyOtp).toHaveBeenCalledTimes(3);
+    expect(verifyOtp.mock.calls.map((c: any) => c[0].type)).toEqual(['recovery', 'magiclink', 'email']);
+    expect(handlePostLogin).toHaveBeenCalledWith('00000000-0000-0000-0000-000000000002', 'new@example.com', '/');
   });
 });

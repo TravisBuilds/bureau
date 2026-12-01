@@ -2,6 +2,7 @@
 
 import { useEffect, useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import CheckEmailOtp from '@/app/auth/CheckEmailOtp';
 
 function SignUpForm() {
   const router = useRouter();
@@ -20,7 +21,7 @@ function SignUpForm() {
     if (searchParams.get('error') === 'invite-required') {
       setError(
         "You're signed in, but this email isn't a member of a Bureau workspace yet. " +
-        'Enter your invite code below, then open the new magic link in this same browser.'
+        'Enter your invite code below, then enter the new sign-in code from your email in this same browser.'
       );
     }
   }, [searchParams]);
@@ -72,25 +73,7 @@ function SignUpForm() {
   }
 
   if (sent) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-highstreet-purple/5 via-white to-highstreet-pink/5 flex items-center justify-center p-4">
-        <div className="max-w-md w-full text-center bg-white p-8 rounded-2xl shadow-sm border border-slate-200">
-          <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-            <svg className="w-8 h-8 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-            </svg>
-          </div>
-          
-          <h1 className="text-2xl font-bold text-slate-900 mb-2">Check your email</h1>
-          <p className="text-slate-600 mb-6">
-            We sent a magic link to <strong>{email}</strong>
-          </p>
-          <p className="text-sm text-slate-500">
-            Click the link in the email to sign in. The link expires in 10 minutes.
-          </p>
-        </div>
-      </div>
-    );
+    return <CheckEmailOtp email={email} />;
   }
 
   return (

@@ -98,7 +98,7 @@ export function parseCommand(input: string): SlackCommand {
 export const HELP_LINES = [
   '*status* `[who]`: latest check-ins for the team, or one person',
   '*what is* `<who>` *working on?*: same as status',
-  '*ask* `<who> <question>`: ask a teammate\'s AI (you get their latest check-in now; their AI answers at its next check-in)',
+  '*ask* `<who> <question>`: ask a teammate\'s AI (you get their latest check-in now; their AI answers when woken, or at its next check-in)',
   '*questions* `[who]`: your open questions, or what has been asked of someone',
   '*answer* `<id> <text>`: answer a question asked of your AI',
   '*board* `[days]`: Team Work Board (owners and admins)',

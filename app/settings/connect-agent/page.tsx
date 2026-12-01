@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { formatFullDateTime } from '@/lib/timezone-utils';
+import WakeCloneCard from './WakeCloneCard';
 
 interface Token {
   id: string;
@@ -69,6 +70,8 @@ export default function ConnectAgentPage() {
         <p className="text-slate-600 mb-8">
           Use this token to push costs, findings, and updates from your agents to Bureau.
         </p>
+
+        <WakeCloneCard />
         
         {loading ? (
           <div className="text-slate-500">Loading...</div>

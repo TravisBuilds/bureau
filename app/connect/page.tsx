@@ -177,6 +177,11 @@ export default function ConnectPage() {
                 Now paste it into Grok Bot, click the connect card, and approve.
               </div>
             )}
+            <p className="text-xs text-gray-500 mt-3">
+              After you connect, you can paste a routine webhook under{' '}
+              <a href="/settings/connect-agent" className="underline">Connect your agent</a>
+              {' '}so questions wake your clone right away.
+            </p>
           </div>
 
           {/* Cursor IDE */}

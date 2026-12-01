@@ -4,6 +4,7 @@ import { lookupClone } from '@/lib/clone-lookup';
 import { latestCheckin } from '@/lib/clone-status';
 import { runInBackground } from '@/lib/slack/background';
 import { notifyQuestion } from '@/lib/slack/notify-question';
+import { wakeClone } from '@/lib/clone-wake/notify';
 
 /**
  * GET /api/questions - List questions
@@ -139,6 +140,7 @@ export async function POST(request: NextRequest) {
       }, { status: 409 });
     }
     runInBackground(() => notifyQuestion(out.questionId, 'asked'));
+    runInBackground(() => wakeClone(out.questionId, 'asked'));
     return NextResponse.json({
       success: true,
       questionId: out.questionId,

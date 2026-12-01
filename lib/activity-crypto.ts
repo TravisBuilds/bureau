@@ -69,10 +69,11 @@ export function decryptActivity(envelope: string, workspaceId: string, userId: s
  *   purpose 'work'        -> parts [workspaceId, userId]       (work unit titles/details)
  *   purpose 'integration' -> parts [workspaceId, integrationId] (webhook secrets, API keys, refresh tokens)
  *   purpose 'slack'       -> parts [workspaceId, slackTeamId]  (Slack bot tokens)
+ *   purpose 'clone-wake'  -> parts [workspaceId, cloneId, 'url'|'key'] (wake webhook URL and sender key)
  */
 const scopedAad = (purpose: string, parts: string[]) => Buffer.from(`bureau-${purpose}:${parts.join(':')}`, 'utf8');
 
-export type ScopedPurpose = 'work' | 'integration' | 'slack';
+export type ScopedPurpose = 'work' | 'integration' | 'slack' | 'clone-wake';
 
 export function encryptScoped(purpose: ScopedPurpose, plaintext: string, parts: string[]): string {
   const key = loadKey();

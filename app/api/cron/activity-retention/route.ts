@@ -18,7 +18,8 @@ export async function GET(request: NextRequest) {
   try {
     const rows = await query<{ deleted: number }>(`SELECT bureau.purge_expired_activity() AS deleted`);
     const work = await query<{ deleted: number }>(`SELECT bureau.purge_expired_work_events() AS deleted`);
-    return NextResponse.json({ deleted: rows[0]?.deleted ?? 0, work_units_deleted: work[0]?.deleted ?? 0 });
+    const wakes = await query<{ deleted: number }>(`SELECT bureau.purge_expired_clone_wake_events() AS deleted`);
+    return NextResponse.json({ deleted: rows[0]?.deleted ?? 0, work_units_deleted: work[0]?.deleted ?? 0, wake_events_deleted: wakes[0]?.deleted ?? 0 });
   } catch (error) {
     console.error('Activity retention job failed:', error);
     return NextResponse.json({ error: 'Retention job failed' }, { status: 500 });

@@ -83,7 +83,8 @@ export function validateSenderKey(raw: unknown): string {
   const key = raw.trim();
   if (key.length < 16 || key.length > 1000) throw new WakeUrlError('key_invalid');
   if (/\s/.test(key)) throw new WakeUrlError('key_invalid');
-  if (/^whsec_/i.test(key)) throw new WakeUrlError('key_wrong_product');
+  // Grok Bot routine webhook secrets may start with whsec_ (Standard Webhooks
+  // / GitHub-style). Do not reject that prefix.
   return key;
 }
 

@@ -17,7 +17,6 @@ const USER_ERRORS: Record<string, { status: number; message: string }> = {
   dns: { status: 400, message: 'Could not look up that webhook host.' },
   dns_private: { status: 400, message: 'That webhook address is not allowed.' },
   key_invalid: { status: 400, message: 'The sender key looks invalid.' },
-  key_wrong_product: { status: 400, message: 'That key is not a Grok Bot routine sender key.' },
 };
 
 function userError(err: unknown): NextResponse | null {

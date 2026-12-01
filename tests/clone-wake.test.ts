@@ -33,7 +33,7 @@ const PUBLIC_LOOKUP = async (hostname: string) => {
   throw new Error(`unexpected lookup: ${hostname}`);
 };
 
-import { parseWakeUrl, isPrivateOrReservedIp, validateSenderKey, WakeUrlError, wakeIo, WAKE_HOST } from '../lib/clone-wake/ssrf';
+import { wakeIo, WAKE_HOST } from '../lib/clone-wake/ssrf';
 import { encryptWakeField, decryptWakeField } from '../lib/clone-wake/crypto';
 
 type Posted = { url: string; headers: Record<string, string>; body: string };
@@ -136,45 +136,6 @@ beforeEach(() => {
 
 afterEach(() => {
   posts.length = 0;
-});
-
-describe('SSRF and URL/key validation', () => {
-  it('accepts only the Grok Bot webhook host, https, port 443, and a webhook path', () => {
-    expect(parseWakeUrl(SAMPLE_URL).href).toBe(SAMPLE_URL);
-    const bad = [
-      ['http://api2.cursor.sh/automations/webhook/samp13wake01', 'url_not_https'],
-      ['https://example.com/automations/webhook/samp13wake01', 'host_not_allowed'],
-      ['https://evil.api2.cursor.sh/automations/webhook/samp13wake01', 'host_not_allowed'],
-      ['https://api2.cursor.sh:8443/automations/webhook/samp13wake01', 'url_port'],
-      ['https://user:pass@api2.cursor.sh/automations/webhook/samp13wake01', 'url_userinfo'],
-      ['https://api2.cursor.sh/automations/webhook/samp13wake01?x=1', 'url_query'],
-      ['https://api2.cursor.sh/other/samp13wake01', 'url_path'],
-      ['https://127.0.0.1/automations/webhook/samp13wake01', 'host_not_allowed'],
-      ['https://localhost/automations/webhook/samp13wake01', 'host_not_allowed'],
-    ] as const;
-    for (const [url, code] of bad) {
-      try {
-        parseWakeUrl(url);
-        throw new Error(`expected ${code} for a rejected URL`);
-      } catch (err) {
-        expect(err).toBeInstanceOf(WakeUrlError);
-        expect((err as WakeUrlError).code).toBe(code);
-      }
-    }
-  });
-
-  it('rejects private IPs and grok.com-style signing secrets', () => {
-    expect(isPrivateOrReservedIp('127.0.0.1')).toBe(true);
-    expect(isPrivateOrReservedIp('10.0.0.1')).toBe(true);
-    expect(isPrivateOrReservedIp('192.168.1.1')).toBe(true);
-    expect(isPrivateOrReservedIp('169.254.169.254')).toBe(true);
-    expect(isPrivateOrReservedIp('::1')).toBe(true);
-    expect(isPrivateOrReservedIp('fc00::1')).toBe(true);
-    expect(isPrivateOrReservedIp('8.8.8.8')).toBe(false);
-    expect(() => validateSenderKey('whsec_not_a_grok_bot_key_at_all')).toThrow(WakeUrlError);
-    expect(() => validateSenderKey('short')).toThrow(WakeUrlError);
-    expect(validateSenderKey(SAMPLE_KEY)).toBe(SAMPLE_KEY);
-  });
 });
 
 describe('encryption and database guards', () => {

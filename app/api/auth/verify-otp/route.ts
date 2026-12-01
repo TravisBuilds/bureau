@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { handlePostLogin, getDefaultWorkspaceId } from '@/lib/post-login';
-import { normalizeOtp } from '@/lib/auth-otp';
+import { EMAIL_OTP_VERIFY_TYPES, normalizeOtp } from '@/lib/auth-otp';
 
 function originAllowed(request: NextRequest): boolean {
   const origin = request.headers.get('origin');
@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
 
     if (!email || !email.includes('@') || !token) {
       return NextResponse.json(
-        { error: 'Enter the email and the 6-digit code from the message' },
+        { error: 'Enter the email and the code from the message' },
         { status: 400 }
       );
     }
@@ -78,21 +78,27 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    const { data, error } = await supabase.auth.verifyOtp({
-      email,
-      token,
-      type: 'email',
-    });
+    let verifiedUser: { id: string; email?: string | null } | null = null;
+    let lastError: string | undefined;
+    for (const type of EMAIL_OTP_VERIFY_TYPES) {
+      const { data, error } = await supabase.auth.verifyOtp({ email, token, type });
+      if (!error && data.user && data.session) {
+        verifiedUser = data.user;
+        lastError = undefined;
+        break;
+      }
+      lastError = error?.message;
+    }
 
-    if (error || !data.user || !data.session) {
-      console.error('Supabase email OTP verification failed:', error?.message || 'no session');
+    if (!verifiedUser) {
+      console.error('Supabase email OTP verification failed:', lastError || 'no session');
       return NextResponse.json(
         { error: 'Invalid or expired code. Request a new one and try again.' },
         { status: 401 }
       );
     }
 
-    const result = await handlePostLogin(data.user.id, data.user.email!, '/');
+    const result = await handlePostLogin(verifiedUser.id, verifiedUser.email ?? email, '/');
     return NextResponse.json({ redirect: result.redirect });
   } catch (error) {
     if (error instanceof Error && error.message === 'INVITE_REQUIRED') {

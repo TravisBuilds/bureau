@@ -42,12 +42,10 @@ export default function CheckEmailOtp({
   }
 
   function handleChange(value: string) {
-    const nextCode = value.replace(/[^\d\s-]/g, '').slice(0, 11);
-    setCode(nextCode);
-    const digits = nextCode.replace(/[\s-]/g, '');
-    if (digits.length === 6 && !loading) {
-      void submit(digits);
-    }
+    // Allow 6-8 digits plus spaces/dashes; do not auto-submit, because
+    // this project issues 8-digit codes and submitting at 6 would send
+    // an incomplete code.
+    setCode(value.replace(/[^\d\s-]/g, '').slice(0, 19));
   }
 
   return (
@@ -72,7 +70,7 @@ export default function CheckEmailOtp({
           className="text-left space-y-3"
         >
           <label htmlFor="otp" className="block text-sm font-medium text-slate-700">
-            6-digit code
+            Sign-in code
           </label>
           <input
             id="otp"
@@ -82,7 +80,7 @@ export default function CheckEmailOtp({
             autoFocus
             value={code}
             onChange={(e) => handleChange(e.target.value)}
-            placeholder="123456"
+            placeholder="Enter the code"
             className="w-full px-4 py-2 border border-slate-300 rounded-lg text-center text-lg tracking-[0.3em] focus:outline-none focus:ring-2 focus:ring-highstreet-purple/50"
             disabled={loading}
           />
@@ -101,7 +99,7 @@ export default function CheckEmailOtp({
         </form>
 
         <p className="text-sm text-slate-500 mt-6">
-          Enter the 6-digit code from the email. It expires in 10 minutes. If the email also has a sign-in link, you can use that instead.
+          Enter the code from the email. It expires in 10 minutes. If the email also has a sign-in link, you can use that instead.
         </p>
       </div>
     </div>
